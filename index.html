@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>ふたりで爆弾解除ゲーム</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#101216;
+        --bg2:#171a1f;
+        --case:#22262d;
+        --case-edge:#31363f;
+        --panel:#2b3038;
+        --panel-in:#1d2026;
+        --ink:#e8e6df;
+        --ink-dim:#a7a49a;
+        --hazard:#f2b705;
+        --hazard-ink:#191104;
+        --red:#e5484d;
+        --green:#46a758;
+        --led-off:#3a3f47;
+        --paper:#efe9da;
+        --paper-ink:#26241e;
+        --paper-dim:#5c584c;
+        --paper-line:#c9c2ae;
+        --mono:'Share Tech Mono', ui-monospace, monospace;
+        --sans:'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', sans-serif;
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:
+          radial-gradient(1200px 500px at 50% -10%, #1e222a 0%, transparent 60%),
+          var(--bg);
+        color:var(--ink);
+        font-family:var(--sans);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .wrap{ max-width:1060px; margin:0 auto; padding:20px 16px 48px; }
+
+      /* ---------- start screen ---------- */
+      .hazard-bar{
+        height:14px; border-radius:3px;
+        background:repeating-linear-gradient(45deg, var(--hazard) 0 18px, #141414 18px 36px);
+        box-shadow:0 2px 10px rgba(0,0,0,.5);
+      }
+      .start-head{ text-align:center; padding:34px 8px 6px; }
+      .start-head .kicker{
+        font-family:var(--mono); letter-spacing:.35em; font-size:12px; color:var(--hazard);
+      }
+      h1{
+        margin:10px 0 6px; font-weight:900; font-size:clamp(30px, 6.5vw, 52px);
+        letter-spacing:.04em; line-height:1.15;
+      }
+      h1 .accent{ color:var(--hazard); }
+      .start-head p{ color:var(--ink-dim); margin:6px auto 0; max-width:560px; line-height:1.8; font-size:15px; }
+      .howto{
+        display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:28px 0 8px;
+      }
+      .howto .step{
+        background:var(--bg2); border:1px solid var(--case-edge); border-radius:10px; padding:16px 14px;
+      }
+      .howto .num{
+        font-family:var(--mono); color:var(--hazard); font-size:13px; letter-spacing:.2em;
+      }
+      .howto h3{ margin:6px 0 4px; font-size:16px; }
+      .howto p{ margin:0; color:var(--ink-dim); font-size:13.5px; line-height:1.7; }
+      @media (max-width:640px){ .howto{ grid-template-columns:1fr; } }
+
+      .setup{
+        margin:22px auto 0; max-width:560px; background:var(--bg2);
+        border:1px solid var(--case-edge); border-radius:12px; padding:20px;
+      }
+      .setup label{ display:block; font-size:13px; color:var(--ink-dim); letter-spacing:.08em; margin-bottom:8px; }
+      .code-row{ display:flex; gap:10px; }
+      .code-row input{
+        flex:1; min-width:0; background:var(--panel-in); border:1px solid var(--case-edge);
+        border-radius:8px; color:var(--hazard); font-family:var(--mono); font-size:26px;
+        letter-spacing:.5em; text-align:center; padding:8px 4px 8px 12px; outline:none;
+      }
+      .code-row input:focus{ border-color:var(--hazard); }
+      .btn{
+        font-family:var(--sans); font-weight:700; border:none; border-radius:8px; cursor:pointer;
+        padding:10px 18px; font-size:15px; min-height:48px;
+      }
+      .btn-ghost{ background:var(--panel); color:var(--ink); border:1px solid var(--case-edge); }
+      .btn-ghost:active{ background:var(--case-edge); }
+      .role-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+      @media (max-width:520px){ .role-row{ grid-template-columns:1fr; } }
+      .btn-device{ background:var(--hazard); color:var(--hazard-ink); font-size:17px; padding:16px 12px; }
+      .btn-device:active{ filter:brightness(.9); }
+      .btn-manual{ background:var(--paper); color:var(--paper-ink); font-size:17px; padding:16px 12px; }
+      .btn-manual:active{ filter:brightness(.92); }
+      .role-note{ font-size:12.5px; color:var(--ink-dim); text-align:center; margin-top:6px; line-height:1.7; }
+      .role-note b{ display:block; font-size:15px; color:var(--ink); }
+      .setup .fineprint{ margin:14px 0 0; font-size:12.5px; color:var(--ink-dim); line-height:1.7; text-align:center; }
+
+      /* ---------- game header ---------- */
+      .game-head{
+        display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; margin-bottom:14px;
+      }
+      .timer-box{
+        background:#0a0c0e; border:2px solid var(--case-edge); border-radius:10px;
+        padding:6px 18px; display:flex; align-items:center; gap:14px; min-height:64px;
+      }
+      .timer-box .t{
+        font-family:var(--mono); font-size:clamp(30px,6vw,42px); color:#ff5d47; line-height:1;
+        text-shadow:0 0 14px rgba(255,60,30,.45);
+      }
+      .timer-box.danger .t{ animation:blink .5s steps(2) infinite; }
+      @keyframes blink{ 50%{ opacity:.35; } }
+      .strikes{ display:flex; flex-direction:column; gap:3px; }
+      .strikes .lbl{ font-size:10.5px; color:var(--ink-dim); letter-spacing:.15em; }
+      .strikes .xs{ font-family:var(--mono); font-size:20px; color:#3a3f47; line-height:1; letter-spacing:.2em; }
+      .strikes .xs .on{ color:var(--red); text-shadow:0 0 8px rgba(229,72,77,.7); }
+      .head-info{
+        flex:1; min-width:180px; background:var(--bg2); border:1px solid var(--case-edge);
+        border-radius:10px; padding:8px 14px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+      }
+      .head-info .item .k{ font-size:10.5px; color:var(--ink-dim); letter-spacing:.12em; }
+      .head-info .item .v{ font-family:var(--mono); font-size:17px; color:var(--ink); }
+      .head-info .item .v.y{ color:var(--hazard); }
+      .tabs{ display:flex; gap:8px; margin-bottom:14px; }
+      .tab{
+        flex:1; padding:12px; border-radius:9px; border:1px solid var(--case-edge);
+        background:var(--bg2); color:var(--ink-dim); font-family:var(--sans); font-weight:700;
+        font-size:15px; cursor:pointer; min-height:48px;
+      }
+      .tab.active{ background:var(--panel); color:var(--ink); border-color:var(--hazard); }
+      .quit-btn{
+        background:none; border:1px solid var(--case-edge); color:var(--ink-dim); border-radius:9px;
+        padding:0 16px; font-family:var(--sans); font-size:13.5px; cursor:pointer; min-height:48px;
+      }
+
+      /* ---------- bomb case ---------- */
+      .case{
+        background:linear-gradient(180deg, #262b33, var(--case) 30%, #1e2229);
+        border:1px solid var(--case-edge); border-radius:16px; padding:18px;
+        box-shadow:0 18px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+      }
+      .case-top{
+        display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px;
+      }
+      .plate{
+        background:var(--panel-in); border:1px solid var(--case-edge); border-radius:8px;
+        padding:10px 14px;
+      }
+      .plate .k{ font-size:10.5px; color:var(--ink-dim); letter-spacing:.18em; margin-bottom:3px; }
+      .plate .v{ font-family:var(--mono); font-size:20px; letter-spacing:.14em; }
+      .batteries{ display:flex; gap:6px; align-items:center; min-height:30px; }
+      .batt{
+        width:34px; height:18px; border:2px solid #8b8fa0; border-radius:3px; position:relative;
+      }
+      .batt::after{
+        content:""; position:absolute; right:-6px; top:3px; width:3px; height:8px; background:#8b8fa0; border-radius:1px;
+      }
+      .batt i{ position:absolute; inset:2px; background:var(--green); border-radius:1px; display:block; }
+      .batt-none{ font-family:var(--mono); color:var(--ink-dim); font-size:14px; }
+      .modules{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+      @media (max-width:680px){ .modules{ grid-template-columns:1fr; } }
+      .module{
+        background:var(--panel); border:1px solid var(--case-edge); border-radius:12px;
+        padding:14px; position:relative; transition:box-shadow .15s;
+      }
+      .module.shake{ animation:shake .35s; }
+      @keyframes shake{
+        0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-7px); }
+        40%{ transform:translateX(6px); } 60%{ transform:translateX(-4px); } 80%{ transform:translateX(3px); }
+      }
+      .module .m-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+      .module .m-name{ font-size:13px; letter-spacing:.14em; color:var(--ink-dim); font-weight:700; }
+      .led{ width:14px; height:14px; border-radius:50%; background:var(--led-off); box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+      .led.ok{ background:#57d977; box-shadow:0 0 10px rgba(87,217,119,.8); }
+      .module.solved{ box-shadow:inset 0 0 0 1px rgba(87,217,119,.35); }
+      .module.solved .inner{ opacity:.55; pointer-events:none; }
+
+      /* wires */
+      .wires{ display:flex; flex-direction:column; gap:9px; }
+      .wire-row{ display:flex; align-items:center; gap:10px; }
+      .wire-num{ font-family:var(--mono); color:var(--ink-dim); font-size:13px; width:14px; text-align:right; }
+      .wire{
+        flex:1; height:26px; border-radius:13px; border:none; cursor:pointer; position:relative;
+        box-shadow:inset 0 -4px 6px rgba(0,0,0,.35), inset 0 3px 4px rgba(255,255,255,.25);
+        min-height:36px;
+      }
+      .wire:active{ filter:brightness(1.15); }
+      .wire.cut{ opacity:.35; filter:grayscale(.4); }
+      .wire.cut::after{
+        content:""; position:absolute; left:50%; top:-4px; bottom:-4px; width:3px;
+        background:var(--panel); transform:rotate(24deg);
+      }
+      .w-red{ background:#d43a31; } .w-blue{ background:#2f6fd0; } .w-yellow{ background:#e8b90f; }
+      .w-black{ background:#26262b; } .w-white{ background:#e9e7e0; }
+
+      /* button module */
+      .btn-module{ display:flex; align-items:center; gap:16px; }
+      .big-button{
+        width:104px; height:104px; border-radius:50%; border:none; cursor:pointer; flex:none;
+        font-family:var(--sans); font-weight:900; font-size:19px; color:#fff;
+        box-shadow:0 7px 0 rgba(0,0,0,.45), inset 0 3px 8px rgba(255,255,255,.35);
+        user-select:none; -webkit-user-select:none; touch-action:none;
+      }
+      .big-button:active, .big-button.holding{ transform:translateY(5px); box-shadow:0 2px 0 rgba(0,0,0,.45), inset 0 3px 8px rgba(255,255,255,.35); }
+      .bb-red{ background:#c9332b; } .bb-blue{ background:#2f5fc0; }
+      .bb-yellow{ background:#d9a90c; color:#241a02; } .bb-white{ background:#e9e7e0; color:#26241e; }
+      .strip-wrap{ flex:1; }
+      .strip-lbl{ font-size:11px; color:var(--ink-dim); letter-spacing:.14em; margin-bottom:6px; }
+      .strip{
+        height:30px; border-radius:6px; background:#14161a; border:1px solid var(--case-edge);
+        transition:background .1s;
+      }
+      .strip.s-blue{ background:#3b82f6; box-shadow:0 0 16px rgba(59,130,246,.7); }
+      .strip.s-yellow{ background:#f2b705; box-shadow:0 0 16px rgba(242,183,5,.7); }
+      .strip.s-white{ background:#f2f0e9; box-shadow:0 0 16px rgba(255,255,255,.55); }
+      .strip.s-red{ background:#e5484d; box-shadow:0 0 16px rgba(229,72,77,.7); }
+      .strip-note{ font-size:12px; color:var(--ink-dim); margin-top:8px; line-height:1.6; }
+
+      /* symbols */
+      .symbols{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+      .sym{
+        font-size:34px; padding:12px 0; border-radius:10px; border:1px solid var(--case-edge);
+        background:var(--panel-in); color:var(--ink); cursor:pointer; min-height:64px; line-height:1;
+      }
+      .sym:active{ background:var(--case-edge); }
+      .sym.pressed{ border-color:var(--green); color:#57d977; background:rgba(87,217,119,.08); }
+
+      /* number module */
+      .num-display{
+        background:#0a0c0e; border:1px solid var(--case-edge); border-radius:8px;
+        font-family:var(--mono); font-size:44px; color:#ffb020; text-align:center;
+        padding:4px 0 8px; margin-bottom:12px; text-shadow:0 0 12px rgba(255,176,32,.4);
+      }
+      .num-btns{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+      .num-btn{
+        font-family:var(--mono); font-size:22px; padding:12px 0; border-radius:9px; cursor:pointer;
+        background:var(--panel-in); border:1px solid var(--case-edge); color:var(--ink); min-height:56px;
+      }
+      .num-btn:active{ background:var(--case-edge); }
+      .num-pos{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:6px; }
+      .num-pos span{ text-align:center; font-size:10.5px; color:var(--ink-dim); letter-spacing:.1em; }
+
+      /* ---------- manual ---------- */
+      .manual{
+        background:var(--paper); color:var(--paper-ink); border-radius:6px;
+        padding:30px 28px 36px; box-shadow:0 18px 40px rgba(0,0,0,.5);
+        background-image:repeating-linear-gradient(0deg, transparent 0 27px, rgba(38,36,30,.025) 27px 28px);
+      }
+      @media (max-width:560px){ .manual{ padding:22px 16px 28px; } }
+      .manual .m-top{
+        border-bottom:3px double var(--paper-ink); padding-bottom:12px; margin-bottom:6px;
+        display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap;
+      }
+      .manual .m-top h2{ margin:0; font-size:clamp(20px,4.5vw,27px); font-weight:900; letter-spacing:.05em; }
+      .manual .m-top .ver{ font-family:var(--mono); font-size:12px; color:var(--paper-dim); }
+      .manual .warn{
+        border:1.5px solid var(--paper-ink); padding:10px 14px; font-size:13.5px; line-height:1.7; margin:14px 0 4px;
+      }
+      .manual section{ padding:16px 0 6px; border-bottom:1px solid var(--paper-line); }
+      .manual section:last-child{ border-bottom:none; }
+      .manual h3{ margin:0 0 4px; font-size:18px; font-weight:900; }
+      .manual h3 .no{ font-family:var(--mono); color:#a33; margin-right:8px; }
+      .manual .sub{ font-size:13px; color:var(--paper-dim); margin:0 0 10px; }
+      .manual ol, .manual ul{ margin:6px 0 10px; padding-left:22px; line-height:1.85; font-size:14.5px; }
+      .manual li{ margin-bottom:2px; }
+      .manual table{ border-collapse:collapse; margin:10px 0; font-size:14px; width:100%; }
+      .manual th, .manual td{ border:1px solid var(--paper-dim); padding:7px 10px; text-align:center; }
+      .manual th{ background:rgba(38,36,30,.07); }
+      .manual td:first-child, .manual th:first-child{ text-align:left; }
+      .sym-order{
+        display:flex; flex-direction:column; gap:0; max-width:300px; margin:10px 0;
+        border:1px solid var(--paper-dim);
+      }
+      .sym-order div{
+        display:flex; align-items:center; gap:14px; padding:6px 14px; font-size:24px;
+        border-bottom:1px solid var(--paper-line);
+      }
+      .sym-order div:last-child{ border-bottom:none; }
+      .sym-order .rank{ font-family:var(--mono); font-size:13px; color:var(--paper-dim); width:20px; }
+      .manual .note{ font-size:13px; color:var(--paper-dim); line-height:1.7; }
+      .swatch{ display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin:0 2px; border:1px solid rgba(0,0,0,.3); }
+
+      /* ---------- overlay ---------- */
+      .overlay{
+        position:fixed; inset:0; background:rgba(5,6,8,.82); display:none;
+        align-items:center; justify-content:center; padding:18px; z-index:50;
+      }
+      .overlay.show{ display:flex; }
+      .overlay .card{
+        background:var(--bg2); border:1px solid var(--case-edge); border-radius:14px;
+        max-width:440px; width:100%; padding:30px 24px; text-align:center;
+        box-shadow:0 24px 60px rgba(0,0,0,.6);
+      }
+      .overlay .big{ font-size:clamp(26px,6vw,36px); font-weight:900; margin:0 0 8px; }
+      .overlay .big.win{ color:#57d977; } .overlay .big.boom{ color:var(--red); }
+      .overlay p{ color:var(--ink-dim); line-height:1.8; margin:6px 0 18px; font-size:14.5px; }
+      .overlay .stats{ font-family:var(--mono); color:var(--ink); font-size:15px; margin-bottom:20px; }
+      .overlay .row{ display:flex; flex-direction:column; gap:10px; }
+      .flash{
+        position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:60;
+      }
+      .flash.go{ animation:flashA .5s ease-out; }
+      @keyframes flashA{ 0%{ opacity:.9; } 100%{ opacity:0; } }
+      .hidden{ display:none !important; }
+      @media (prefers-reduced-motion: reduce){
+        .module.shake, .timer-box.danger .t, .flash.go{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="flash" id="flash"></div>
+    <main class="wrap">
+
+      <!-- ======== start ======== -->
+      <div id="view-start">
+        <div class="hazard-bar"></div>
+        <div class="start-head">
+          <div class="kicker">TWO-PLAYER CO-OP</div>
+          <h1>ふたりで<span class="accent">爆弾解除</span>ゲーム</h1>
+          <p>ひとりは「装置」を見て、もうひとりは「解除マニュアル」を見る。<br />
+          電話で声だけを頼りに、制限時間内にすべてのモジュールを解除しよう。</p>
+        </div>
+
+        <div class="howto">
+          <div class="step">
+            <div class="num">STEP 1</div>
+            <h3>コードをそろえる</h3>
+            <p>2人で同じ4桁コードを使う。装置側は装置、相手は解除マニュアルを開く。</p>
+          </div>
+          <div class="step">
+            <div class="num">STEP 2</div>
+            <h3>役割を分ける</h3>
+            <p>装置側は見えているものを言葉で伝える。マニュアル側は手順を調べて、正確に指示を出す。</p>
+          </div>
+          <div class="step">
+            <div class="num">STEP 3</div>
+            <h3>時間内に解除する</h3>
+            <p>制限時間は3分。間違えるとミスが1つ付く。ミス3回で爆発。4つのモジュール全部のランプが緑になれば解除成功。</p>
+          </div>
+        </div>
+
+        <div class="setup">
+          <label for="code-input">共通コード（4桁の数字）</label>
+          <div class="code-row">
+            <input id="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="共通コード" />
+            <button class="btn btn-ghost" id="btn-random" type="button">ランダム</button>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn btn-ghost" id="btn-copy-invite" type="button" style="width:100%">このコードの招待リンクをコピー</button>
+            <p class="role-note">リンクを相手に送ると、同じコードが自動入力されます。</p>
+          </div>
+          <div class="role-row">
+            <div>
+              <button class="btn btn-device" id="btn-role-device" type="button" style="width:100%">装置側として開始</button>
+              <p class="role-note"><b>解除担当</b>装置を操作する</p>
+            </div>
+            <div>
+              <button class="btn btn-manual" id="btn-role-manual" type="button" style="width:100%">マニュアル側として開始</button>
+              <p class="role-note"><b>指示担当</b>マニュアルを見て口頭で指示する</p>
+            </div>
+          </div>
+          <p class="fineprint">2人とも同じ招待リンクを開き、同じコードでそれぞれの役割を選んでください。画面・タイマー・進行状況は同期されません。通話などで情報を伝え合って遊びます。</p>
+        </div>
+      </div>
+
+      <!-- ======== game ======== -->
+      <div id="view-game" class="hidden">
+        <div class="game-head">
+          <div class="timer-box" id="timer-box">
+            <div class="t" id="timer">3:00</div>
+            <div class="strikes">
+              <span class="lbl">ミス</span>
+              <span class="xs" id="strikes"><span>✕</span><span>✕</span><span>✕</span></span>
+            </div>
+          </div>
+          <div class="head-info">
+            <div class="item"><div class="k">共通コード</div><div class="v y" id="head-code">----</div></div>
+            <div class="item"><div class="k">解除済み</div><div class="v" id="head-progress">0 / 4</div></div>
+            <div class="item"><div class="k">プレイ方式</div><div class="v y">個別画面</div></div>
+            <button class="quit-btn" id="btn-quit" type="button" style="margin-left:auto">やめて最初に戻る</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" id="tab-device" type="button">装置</button>
+          <button class="tab" id="tab-manual" type="button">解除マニュアル</button>
+        </div>
+
+        <!-- device pane -->
+        <div id="pane-device">
+          <div class="case">
+            <div class="case-top">
+              <div class="plate">
+                <div class="k">シリアル番号</div>
+                <div class="v" id="serial">------</div>
+              </div>
+              <div class="plate">
+                <div class="k">バッテリー</div>
+                <div class="batteries" id="batteries"></div>
+              </div>
+              <div class="plate">
+                <div class="k">型番</div>
+                <div class="v">KTN-1224</div>
+              </div>
+            </div>
+            <div class="modules">
+              <div class="module" id="mod-wires">
+                <div class="m-head"><span class="m-name">モジュール 1 ― 配線</span><span class="led" data-led></span></div>
+                <div class="inner wires" id="wires"></div>
+              </div>
+              <div class="module" id="mod-button">
+                <div class="m-head"><span class="m-name">モジュール 2 ― ボタン</span><span class="led" data-led></span></div>
+                <div class="inner btn-module">
+                  <button class="big-button" id="big-button" type="button">押す</button>
+                  <div class="strip-wrap">
+                    <div class="strip-lbl">ストリップ</div>
+                    <div class="strip" id="strip"></div>
+                    <p class="strip-note">長押しすると右の帯（ストリップ）が光ります。</p>
+                  </div>
+                </div>
+              </div>
+              <div class="module" id="mod-symbols">
+                <div class="m-head"><span class="m-name">モジュール 3 ― 記号パネル</span><span class="led" data-led></span></div>
+                <div class="inner symbols" id="symbols"></div>
+              </div>
+              <div class="module" id="mod-numbers">
+                <div class="m-head"><span class="m-name">モジュール 4 ― 数字パネル</span><span class="led" data-led></span></div>
+                <div class="inner">
+                  <div class="num-display" id="num-display">-</div>
+                  <div class="num-btns" id="num-btns"></div>
+                  <div class="num-pos"><span>1番目</span><span>2番目</span><span>3番目</span><span>4番目</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- manual pane -->
+        <div id="pane-manual" class="hidden">
+          <div class="manual">
+            <div class="m-top">
+              <h2>爆弾解除マニュアル</h2>
+              <span class="ver">型番 KTN-1224 対応 / 第3版</span>
+            </div>
+            <div class="warn">
+              <b>注意：</b>このマニュアルを見る人は、装置を直接見てはいけません。装置側の人の言葉だけを頼りに判断してください。間違った操作1回につきミスが1つ付きます。ミス3回、または制限時間切れで爆発します。
+            </div>
+
+            <section>
+              <h3><span class="no">§0</span>まず確認すること</h3>
+              <p class="sub">どのモジュールでも、最初にこの2つを装置側の人に聞いてください。手順の分岐に使います。</p>
+              <ul>
+                <li><b>シリアル番号</b> ― 装置の上面プレートに書かれている英数字。特に<b>最後の1文字が奇数か偶数か</b>が重要です。</li>
+                <li><b>バッテリーの本数</b> ― 同じく上面プレートで確認できます（0〜4本）。</li>
+              </ul>
+            </section>
+
+            <section>
+              <h3><span class="no">§1</span>配線モジュール</h3>
+              <p class="sub">配線は3〜6本あります。色と本数を聞き取り、下の該当する段落の指示に<b>上から順に</b>従ってください。最初に当てはまった指示だけを実行します。</p>
+              <p><b>3本の場合</b></p>
+              <ol>
+                <li>赤い配線が1本もなければ、2本目を切る。</li>
+                <li>そうでなく、最後の配線が青なら、最後の配線を切る。</li>
+                <li>そうでなく、青い配線が2本以上あれば、最後の青い配線を切る。</li>
+                <li>どれでもなければ、最後の配線を切る。</li>
+              </ol>
+              <p><b>4本の場合</b></p>
+              <ol>
+                <li>赤い配線が2本以上あり、シリアル番号の最後の数字が奇数なら、最後の赤い配線を切る。</li>
+                <li>そうでなく、最後の配線が黄色で、赤い配線が1本もなければ、1本目を切る。</li>
+                <li>そうでなく、青い配線がちょうど1本なら、1本目を切る。</li>
+                <li>そうでなく、黄色い配線が2本以上あれば、最後の配線を切る。</li>
+                <li>どれでもなければ、2本目を切る。</li>
+              </ol>
+              <p><b>5本の場合</b></p>
+              <ol>
+                <li>最後の配線が黒で、シリアル番号の最後の数字が奇数なら、4本目を切る。</li>
+                <li>そうでなく、赤い配線がちょうど1本で、黄色い配線が2本以上あれば、1本目を切る。</li>
+                <li>そうでなく、黒い配線が1本もなければ、2本目を切る。</li>
+                <li>どれでもなければ、1本目を切る。</li>
+              </ol>
+              <p><b>6本の場合</b></p>
+              <ol>
+                <li>黄色い配線が1本もなく、シリアル番号の最後の数字が奇数なら、3本目を切る。</li>
+                <li>そうでなく、黄色い配線がちょうど1本で、白い配線が2本以上あれば、4本目を切る。</li>
+                <li>そうでなく、赤い配線が1本もなければ、最後の配線を切る。</li>
+                <li>どれでもなければ、4本目を切る。</li>
+              </ol>
+            </section>
+
+            <section>
+              <h3><span class="no">§2</span>ボタンモジュール</h3>
+              <p class="sub">ボタンの色と、ボタンに書かれた文字を聞いてください。下の指示に<b>上から順に</b>従い、最初に当てはまったものだけを実行します。</p>
+              <ol>
+                <li>ボタンが<span class="swatch" style="background:#2f5fc0"></span>青で、文字が「中止」なら ― <b>長押し</b>（下記の離すタイミング参照）。</li>
+                <li>バッテリーが2本以上あり、文字が「爆破」なら ― <b>押してすぐ離す</b>。</li>
+                <li>ボタンが<span class="swatch" style="background:#e9e7e0"></span>白なら ― <b>長押し</b>。</li>
+                <li>バッテリーが3本以上あり、文字が「解除」なら ― <b>押してすぐ離す</b>。</li>
+                <li>ボタンが<span class="swatch" style="background:#d9a90c"></span>黄色なら ― <b>長押し</b>。</li>
+                <li>ボタンが<span class="swatch" style="background:#c9332b"></span>赤で、文字が「ホールド」なら ― <b>押してすぐ離す</b>。</li>
+                <li>どれでもなければ ― <b>長押し</b>。</li>
+              </ol>
+              <p><b>長押しした場合の離すタイミング</b></p>
+              <p class="sub">長押しすると装置の右側の帯（ストリップ）が光ります。その色によって、離す条件が変わります。</p>
+              <table>
+                <tr><th>ストリップの色</th><th>離すタイミング</th></tr>
+                <tr><td>青</td><td>タイマーの表示のどこかに「4」が含まれるとき</td></tr>
+                <tr><td>黄</td><td>タイマーの表示のどこかに「5」が含まれるとき</td></tr>
+                <tr><td>白・赤など上記以外</td><td>タイマーの表示のどこかに「1」が含まれるとき</td></tr>
+              </table>
+            </section>
+
+            <section>
+              <h3><span class="no">§3</span>記号パネル</h3>
+              <p class="sub">パネルには4つの記号があります。装置側の人に4つ全部を読み上げてもらい、下の一覧で位置を確認してください。</p>
+              <p>4つの記号を、<b>下の一覧の上から下への順番</b>で押すよう指示してください。一覧に載っていない記号はパネルに現れません。</p>
+              <div class="sym-order" id="sym-order"></div>
+              <p class="note">押し間違えるとミスが付き、押した順番はリセットされます。</p>
+            </section>
+
+            <section>
+              <h3><span class="no">§4</span>数字パネル</h3>
+              <p class="sub">ディスプレイに大きな数字が1つ、下に数字ボタンが4つ並んでいます。押すべきなのは「数字」ではなく「位置」です。</p>
+              <ol>
+                <li>ディスプレイの数字を聞く。</li>
+                <li>シリアル番号の最後の数字が<b>奇数なら表A</b>、<b>偶数なら表B</b>を使う。</li>
+                <li>表でディスプレイの数字に対応する「位置」を伝え、装置側の人は<b>その位置にあるボタン</b>を押す（ボタンの数字自体は関係ありません）。</li>
+              </ol>
+              <table>
+                <tr><th>ディスプレイ</th><th>表A（末尾が奇数）</th><th>表B（末尾が偶数）</th></tr>
+                <tr><td>1</td><td>2番目</td><td>3番目</td></tr>
+                <tr><td>2</td><td>4番目</td><td>1番目</td></tr>
+                <tr><td>3</td><td>1番目</td><td>4番目</td></tr>
+                <tr><td>4</td><td>3番目</td><td>2番目</td></tr>
+              </table>
+            </section>
+
+            <section>
+              <h3><span class="no">§5</span>解除完了の条件</h3>
+              <p>4つすべてのモジュールのランプが緑に点灯すれば解除成功です。残り時間に余裕があっても、焦って言葉を省略しないこと。色・文字・本数は毎回フルで伝え合うのが、結局いちばん速い方法です。</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+
+
+
+    <!-- ======== end overlay ======== -->
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <p class="big" id="end-title">解除成功</p>
+        <p id="end-msg"></p>
+        <div class="stats" id="end-stats"></div>
+        <div class="row">
+          <button class="btn btn-device" id="btn-again" type="button">同じコードでもう一度</button>
+          <button class="btn btn-ghost" id="btn-new" type="button">最初に戻る</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      'use strict';
+
+      /* ================= RNG (seeded, same code = same bomb) ================= */
+      function mulberry32(a) {
+        return function () {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function seedFromCode(code) {
+        var h = 2166136261;
+        for (var i = 0; i < code.length; i++) {
+          h ^= code.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+      }
+      function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+      function shuffle(rng, arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(rng() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+
+      /* ================= audio ================= */
+      var AC = null;
+      function ac() {
+        if (!AC) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) AC = new Ctx();
+        }
+        if (AC && AC.state === 'suspended') AC.resume();
+        return AC;
+      }
+      function beep(freq, dur, type, vol, when) {
+        var ctx = ac(); if (!ctx) return;
+        var t = ctx.currentTime + (when || 0);
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type || 'square'; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol || 0.06, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + dur);
+      }
+      function sndClick() { beep(660, 0.06, 'square', 0.04); }
+      function sndGood() { beep(523, 0.1, 'sine', 0.08); beep(784, 0.14, 'sine', 0.08, 0.09); }
+      function sndBad() { beep(140, 0.25, 'sawtooth', 0.1); beep(110, 0.3, 'sawtooth', 0.1, 0.05); }
+      function sndWin() { [523, 659, 784, 1046].forEach(function (f, i) { beep(f, 0.22, 'sine', 0.09, i * 0.13); }); }
+      function sndBoom() {
+        var ctx = ac(); if (!ctx) return;
+        var len = ctx.sampleRate * 0.9;
+        var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = ctx.createBufferSource(); src.buffer = buf;
+        var g = ctx.createGain(); g.gain.value = 0.5;
+        var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 800;
+        src.connect(f); f.connect(g); g.connect(ctx.destination);
+        src.start();
+        beep(55, 0.8, 'sine', 0.4);
+      }
+
+      /* ================= bomb generation ================= */
+      var WIRE_COLORS = ['red', 'blue', 'yellow', 'black', 'white'];
+      var WIRE_JA = { red: '赤', blue: '青', yellow: '黄', black: '黒', white: '白' };
+      var SYM_MASTER = ['©', '★', 'Ω', '♪', 'Ψ', 'æ', '¿', '¶', '♥', '⚡', '☾', '✿', '§', 'λ'];
+      var NUM_TABLE = {
+        odd:  { 1: 2, 2: 4, 3: 1, 4: 3 },
+        even: { 1: 3, 2: 1, 3: 4, 4: 2 }
+      };
+
+      function genBomb(code) {
+        var rng = mulberry32(seedFromCode(code));
+        var letters = 'ABCDEFGHJKLMNPRSTUVWZ';
+        var serial =
+          pick(rng, letters.split('')) + pick(rng, letters.split('')) +
+          Math.floor(rng() * 10) +
+          pick(rng, letters.split('')) +
+          Math.floor(rng() * 10);
+        var serialOdd = (parseInt(serial.charAt(serial.length - 1), 10) % 2) === 1;
+        var batteries = Math.floor(rng() * 5); // 0..4
+
+        /* wires */
+        var wcount = 3 + Math.floor(rng() * 4); // 3..6
+        var wires = [];
+        for (var i = 0; i < wcount; i++) wires.push(pick(rng, WIRE_COLORS));
+        var wireAnswer = solveWires(wires, serialOdd);
+
+        /* button */
+        var bColors = ['red', 'blue', 'yellow', 'white'];
+        var bLabels = ['押す', '爆破', '解除', '中止', 'ホールド'];
+        var button = { color: pick(rng, bColors), label: pick(rng, bLabels) };
+        button.action = solveButton(button, batteries); // 'tap' | 'hold'
+        button.stripColor = pick(rng, ['blue', 'yellow', 'white', 'red']);
+        button.stripDigit = button.stripColor === 'blue' ? '4' : button.stripColor === 'yellow' ? '5' : '1';
+
+        /* symbols */
+        var syms = shuffle(rng, SYM_MASTER).slice(0, 4);
+        var symOrder = syms.slice().sort(function (a, b) {
+          return SYM_MASTER.indexOf(a) - SYM_MASTER.indexOf(b);
+        });
+
+        /* numbers */
+        var display = 1 + Math.floor(rng() * 4);
+        var labels = shuffle(rng, [1, 2, 3, 4]);
+        var answerPos = (serialOdd ? NUM_TABLE.odd : NUM_TABLE.even)[display]; // 1-based position
+
+        return {
+          serial: serial, serialOdd: serialOdd, batteries: batteries,
+          wires: wires, wireAnswer: wireAnswer,
+          button: button,
+          symbols: syms, symOrder: symOrder,
+          numbers: { display: display, labels: labels, answerPos: answerPos }
+        };
+      }
+
+      function countColor(wires, c) {
+        return wires.filter(function (w) { return w === c; }).length;
+      }
+      function lastIndexOfColor(wires, c) {
+        for (var i = wires.length - 1; i >= 0; i--) if (wires[i] === c) return i;
+        return -1;
+      }
+      function solveWires(w, odd) {
+        var n = w.length, last = w[n - 1];
+        if (n === 3) {
+          if (countColor(w, 'red') === 0) return 1;
+          if (last === 'blue') return n - 1;
+          if (countColor(w, 'blue') >= 2) return lastIndexOfColor(w, 'blue');
+          return n - 1;
+        }
+        if (n === 4) {
+          if (countColor(w, 'red') >= 2 && odd) return lastIndexOfColor(w, 'red');
+          if (last === 'yellow' && countColor(w, 'red') === 0) return 0;
+          if (countColor(w, 'blue') === 1) return 0;
+          if (countColor(w, 'yellow') >= 2) return n - 1;
+          return 1;
+        }
+        if (n === 5) {
+          if (last === 'black' && odd) return 3;
+          if (countColor(w, 'red') === 1 && countColor(w, 'yellow') >= 2) return 0;
+          if (countColor(w, 'black') === 0) return 1;
+          return 0;
+        }
+        /* 6 */
+        if (countColor(w, 'yellow') === 0 && odd) return 2;
+        if (countColor(w, 'yellow') === 1 && countColor(w, 'white') >= 2) return 3;
+        if (countColor(w, 'red') === 0) return n - 1;
+        return 3;
+      }
+      function solveButton(b, batteries) {
+        if (b.color === 'blue' && b.label === '中止') return 'hold';
+        if (batteries >= 2 && b.label === '爆破') return 'tap';
+        if (b.color === 'white') return 'hold';
+        if (batteries >= 3 && b.label === '解除') return 'tap';
+        if (b.color === 'yellow') return 'hold';
+        if (b.color === 'red' && b.label === 'ホールド') return 'tap';
+        return 'hold';
+      }
+
+      /* ================= game state ================= */
+      var G = null;
+      var TOTAL_MS = 3 * 60 * 1000;
+
+      function $(id) { return document.getElementById(id); }
+
+      function startGame(code, role) {
+        // 古いゲームのタイマー／長押し処理を確実に停止してから開始する
+        if (G) {
+          clearInterval(G.timerId);
+          clearTimeout(G.holdTimer);
+        }
+        G = {
+          code: code,
+          role: role,
+          bomb: genBomb(code),
+          solved: { wires: false, button: false, symbols: false, numbers: false },
+          strikes: 0,
+          timeLeft: TOTAL_MS,
+          lastTick: Date.now(),
+          timerId: null,
+          over: false,
+          symProgress: 0,
+          holdStart: 0,
+          holding: false,
+          stripLit: false
+        };
+        $('view-start').classList.add('hidden');
+        $('view-game').classList.remove('hidden');
+        $('overlay').classList.remove('show');
+        $('head-code').textContent = code;
+        renderBomb();
+        showPane(role === 'manual' ? 'manual' : 'device');
+        updateProgress();
+        updateStrikes();
+        drawTimer();
+        clearInterval(G.timerId);
+        G.timerId = setInterval(tick, 100);
+        window.scrollTo(0, 0);
+      }
+
+      function tick() {
+        if (!G || G.over) return;
+        // setIntervalはバックグラウンドで間引かれるため、実経過時間で減算する
+        var now = Date.now();
+        var elapsed = Math.max(0, now - G.lastTick);
+        G.lastTick = now;
+        var step = elapsed * (1 + G.strikes * 0.25); // strikes speed the clock up
+        G.timeLeft -= step;
+        if (G.timeLeft <= 0) {
+          G.timeLeft = 0;
+          drawTimer();
+          endGame(false, '制限時間切れ');
+          return;
+        }
+        drawTimer();
+        if (G.timeLeft <= 10000 && Math.floor(G.timeLeft / 100) !== Math.floor((G.timeLeft + step) / 100)) {
+          beep(980, 0.05, 'square', 0.03);
+        }
+      }
+
+      function timerText() {
+        var s = Math.ceil(G.timeLeft / 1000);
+        var m = Math.floor(s / 60);
+        var ss = s % 60;
+        return m + ':' + (ss < 10 ? '0' : '') + ss;
+      }
+      function timerDigits() {
+        var s = Math.ceil(G.timeLeft / 1000);
+        var m = Math.floor(s / 60);
+        var ss = s % 60;
+        return '' + m + (ss < 10 ? '0' : '') + ss;
+      }
+      function drawTimer() {
+        $('timer').textContent = timerText();
+        $('timer-box').classList.toggle('danger', G.timeLeft <= 30000);
+      }
+
+      function updateStrikes() {
+        var xs = $('strikes').children;
+        for (var i = 0; i < xs.length; i++) xs[i].className = i < G.strikes ? 'on' : '';
+      }
+      function updateProgress() {
+        var n = Object.keys(G.solved).filter(function (k) { return G.solved[k]; }).length;
+        $('head-progress').textContent = n + ' / 4';
+      }
+
+      function addStrike(moduleEl) {
+        if (!G || G.over) return;
+        G.strikes++;
+        sndBad();
+        updateStrikes();
+        if (moduleEl) {
+          moduleEl.classList.remove('shake');
+          void moduleEl.offsetWidth;
+          moduleEl.classList.add('shake');
+        }
+        if (G.strikes >= 3) endGame(false, 'ミス3回');
+      }
+
+      function solveModule(key, moduleEl) {
+        G.solved[key] = true;
+        sndGood();
+        var led = moduleEl.querySelector('[data-led]');
+        if (led) led.classList.add('ok');
+        moduleEl.classList.add('solved');
+        updateProgress();
+        if (Object.keys(G.solved).every(function (k) { return G.solved[k]; })) {
+          endGame(true);
+        }
+      }
+
+      function endGame(win, reason) {
+        if (!G || G.over) return;
+        G.over = true;
+        G.endReason = reason || '';
+        G.won = !!win;
+        clearInterval(G.timerId);
+        clearTimeout(G.holdTimer);
+        G.holding = false;
+        $('big-button').classList.remove('holding');
+        var t = $('end-title'), m = $('end-msg'), s = $('end-stats');
+        if (win) {
+          sndWin();
+          t.textContent = '解除成功！';
+          t.className = 'big win';
+          m.textContent = 'すべてのモジュールを解除しました。ふたりの連携の勝利です。';
+          s.textContent = '残り時間 ' + timerText() + ' ／ ミス ' + G.strikes + '回';
+        } else {
+          sndBoom();
+          var f = $('flash');
+          f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+          t.textContent = '爆発…！';
+          t.className = 'big boom';
+          m.textContent = '原因：' + reason + '。マニュアルを読み直して、もう一度挑戦しましょう。';
+          s.textContent = '解除できたモジュール ' +
+            Object.keys(G.solved).filter(function (k) { return G.solved[k]; }).length + ' / 4';
+        }
+        setTimeout(function () { $('overlay').classList.add('show'); }, win ? 350 : 650);
+      }
+
+      /* ================= rendering ================= */
+      function renderBomb() {
+        var b = G.bomb;
+        $('serial').textContent = b.serial;
+        var bat = $('batteries');
+        bat.innerHTML = '';
+        if (b.batteries === 0) {
+          bat.innerHTML = '<span class="batt-none">なし（0本）</span>';
+        } else {
+          for (var i = 0; i < b.batteries; i++) {
+            var d = document.createElement('div');
+            d.className = 'batt';
+            d.innerHTML = '<i></i>';
+            bat.appendChild(d);
+          }
+        }
+
+        /* wires */
+        var w = $('wires');
+        w.innerHTML = '';
+        b.wires.forEach(function (color, idx) {
+          var row = document.createElement('div');
+          row.className = 'wire-row';
+          var num = document.createElement('span');
+          num.className = 'wire-num';
+          num.textContent = idx + 1;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'wire w-' + color;
+          btn.setAttribute('aria-label', (idx + 1) + '本目の配線（' + WIRE_JA[color] + '）を切る');
+          btn.addEventListener('click', function () { cutWire(idx, btn); });
+          row.appendChild(num);
+          row.appendChild(btn);
+          w.appendChild(row);
+        });
+
+        /* button */
+        var bb = $('big-button');
+        bb.className = 'big-button bb-' + b.button.color;
+        bb.textContent = b.button.label;
+        $('strip').className = 'strip';
+
+        /* symbols */
+        var sy = $('symbols');
+        sy.innerHTML = '';
+        b.symbols.forEach(function (s) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sym';
+          btn.textContent = s;
+          btn.setAttribute('aria-label', '記号 ' + s);
+          btn.addEventListener('click', function () { pressSymbol(s, btn); });
+          sy.appendChild(btn);
+        });
+
+        /* numbers */
+        $('num-display').textContent = b.numbers.display;
+        var nb = $('num-btns');
+        nb.innerHTML = '';
+        b.numbers.labels.forEach(function (label, idx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'num-btn';
+          btn.textContent = label;
+          btn.setAttribute('aria-label', (idx + 1) + '番目のボタン（数字' + label + '）');
+          btn.addEventListener('click', function () { pressNumber(idx); });
+          nb.appendChild(btn);
+        });
+
+        /* reset module visuals */
+        ['mod-wires', 'mod-button', 'mod-symbols', 'mod-numbers'].forEach(function (id) {
+          var el = $(id);
+          el.classList.remove('solved', 'shake');
+          var led = el.querySelector('[data-led]');
+          if (led) led.classList.remove('ok');
+        });
+      }
+
+      /* ================= module actions ================= */
+      function cutWire(idx, btn) {
+        if (!G || G.over || G.solved.wires) return;
+        ac(); sndClick();
+        btn.classList.add('cut');
+        if (idx === G.bomb.wireAnswer) {
+          solveModule('wires', $('mod-wires'));
+        } else {
+          addStrike($('mod-wires'));
+        }
+      }
+
+      function pressSymbol(s, btn) {
+        if (!G || G.over || G.solved.symbols) return;
+        ac(); sndClick();
+        var expected = G.bomb.symOrder[G.symProgress];
+        if (s === expected) {
+          btn.classList.add('pressed');
+          G.symProgress++;
+          if (G.symProgress >= G.bomb.symOrder.length) {
+            solveModule('symbols', $('mod-symbols'));
+          }
+        } else {
+          G.symProgress = 0;
+          var all = $('symbols').children;
+          for (var i = 0; i < all.length; i++) all[i].classList.remove('pressed');
+          addStrike($('mod-symbols'));
+        }
+      }
+
+      function pressNumber(idx) {
+        if (!G || G.over || G.solved.numbers) return;
+        ac(); sndClick();
+        if (idx + 1 === G.bomb.numbers.answerPos) {
+          solveModule('numbers', $('mod-numbers'));
+        } else {
+          addStrike($('mod-numbers'));
+        }
+      }
+
+      /* big button: tap vs hold */
+      var bb = $('big-button');
+      bb.addEventListener('pointerdown', function (e) {
+        if (!G || G.over || G.solved.button) return;
+        e.preventDefault();
+        ac();
+        G.holding = true;
+        G.stripLit = false;
+        G.holdStart = Date.now();
+        bb.classList.add('holding');
+        try { bb.setPointerCapture(e.pointerId); } catch (err) {}
+        G.holdTimer = setTimeout(function () {
+          if (G && G.holding && !G.solved.button) {
+            G.stripLit = true;
+            $('strip').className = 'strip s-' + G.bomb.button.stripColor;
+            beep(440, 0.08, 'square', 0.04);
+          }
+        }, 350);
+      });
+      function releaseButton() {
+        if (!G || !G.holding) return;
+        G.holding = false;
+        clearTimeout(G.holdTimer);
+        bb.classList.remove('holding');
+        $('strip').className = 'strip';
+        if (G.over || G.solved.button) return;
+        var held = Date.now() - G.holdStart;
+        var act = G.bomb.button.action;
+        if (act === 'tap') {
+          if (held < 350) solveModule('button', $('mod-button'));
+          else addStrike($('mod-button'));
+        } else {
+          if (!G.stripLit) { addStrike($('mod-button')); return; }
+          if (timerDigits().indexOf(G.bomb.button.stripDigit) >= 0) {
+            solveModule('button', $('mod-button'));
+          } else {
+            addStrike($('mod-button'));
+          }
+        }
+      }
+      bb.addEventListener('pointerup', releaseButton);
+      // OSの割り込み等によるpointercancelは「ボタンを離した」操作として扱わない
+      bb.addEventListener('pointercancel', function () {
+        if (!G || !G.holding) return;
+        G.holding = false;
+        clearTimeout(G.holdTimer);
+        bb.classList.remove('holding');
+        $('strip').className = 'strip';
+      });
+      bb.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+      /* ================= panes / tabs ================= */
+      function showPane(which) {
+        $('pane-device').classList.toggle('hidden', which !== 'device');
+        $('pane-manual').classList.toggle('hidden', which !== 'manual');
+        $('tab-device').classList.toggle('active', which === 'device');
+        $('tab-manual').classList.toggle('active', which === 'manual');
+      }
+      $('tab-device').addEventListener('click', function () { sndClick(); showPane('device'); });
+      $('tab-manual').addEventListener('click', function () { sndClick(); showPane('manual'); });
+
+      /* ================= start screen wiring ================= */
+      var codeInput = $('code-input');
+      function randomCode() {
+        return String(Math.floor(1000 + Math.random() * 9000));
+      }
+      var inviteCode = new URLSearchParams(window.location.search).get('code');
+      codeInput.value = inviteCode && /^[0-9]{4}$/.test(inviteCode) ? inviteCode : randomCode();
+      $('btn-random').addEventListener('click', function () {
+        ac(); sndClick();
+        codeInput.value = randomCode();
+        codeInput.focus();
+      });
+      codeInput.addEventListener('input', function () {
+        codeInput.value = codeInput.value.replace(/[^0-9]/g, '').slice(0, 4);
+      });
+      function validCode() {
+        var v = codeInput.value;
+        if (!/^[0-9]{4}$/.test(v)) {
+          codeInput.focus();
+          codeInput.style.borderColor = '#e5484d';
+          setTimeout(function () { codeInput.style.borderColor = ''; }, 900);
+          return null;
+        }
+        return v;
+      }
+      $('btn-role-device').addEventListener('click', function () {
+        var c = validCode(); if (!c) return;
+        ac(); startGame(c, 'device');
+      });
+      $('btn-role-manual').addEventListener('click', function () {
+        var c = validCode(); if (!c) return;
+        ac(); startGame(c, 'manual');
+      });
+      $('btn-copy-invite').addEventListener('click', async function () {
+        var c = validCode(); if (!c) return;
+        var invite = new URL(window.location.href);
+        invite.searchParams.set('code', c);
+        try {
+          await navigator.clipboard.writeText(invite.toString());
+          alert('招待リンクをコピーしました。相手に送ってください。');
+        } catch (e) {
+          window.prompt('このリンクをコピーして相手に送ってください', invite.toString());
+        }
+      });
+
+      $('btn-quit').addEventListener('click', function () { backToStart(); });
+      $('btn-new').addEventListener('click', function () { backToStart(); });
+      $('btn-again').addEventListener('click', function () {
+        if (G) startGame(G.code, G.role);
+      });
+      function backToStart() {
+        if (G) {
+          clearInterval(G.timerId);
+          clearTimeout(G.holdTimer);
+          G = null;
+        }
+        $('overlay').classList.remove('show');
+        $('view-game').classList.add('hidden');
+        $('view-start').classList.remove('hidden');
+        window.scrollTo(0, 0);
+      }
+
+      /* manual symbol order list */
+      (function buildSymOrder() {
+        var box = $('sym-order');
+        SYM_MASTER.forEach(function (s, i) {
+          var row = document.createElement('div');
+          var rank = document.createElement('span');
+          rank.className = 'rank';
+          rank.textContent = i + 1;
+          var glyph = document.createElement('span');
+          glyph.textContent = s;
+          row.appendChild(rank);
+          row.appendChild(glyph);
+          box.appendChild(row);
+        });
+      })();
+    </script>
+  </body>
+</html>
