@@ -103,6 +103,22 @@
       .role-note{ font-size:12.5px; color:var(--ink-dim); text-align:center; margin-top:6px; line-height:1.7; }
       .role-note b{ display:block; font-size:15px; color:var(--ink); }
       .setup .fineprint{ margin:14px 0 0; font-size:12.5px; color:var(--ink-dim); line-height:1.7; text-align:center; }
+      .schedule-input{
+        width:100%; background:var(--panel-in); border:1px solid var(--case-edge);
+        border-radius:8px; color:var(--hazard); font-family:var(--mono); font-size:19px;
+        padding:12px; outline:none; color-scheme:dark;
+      }
+      .schedule-input:focus{ border-color:var(--hazard); }
+      .wait-screen{
+        min-height:65vh; display:flex; align-items:center; justify-content:center;
+        text-align:center; padding:24px 12px;
+      }
+      .wait-card{
+        width:100%; max-width:520px; background:var(--bg2); border:1px solid var(--case-edge);
+        border-radius:14px; padding:28px 22px; box-shadow:0 18px 40px rgba(0,0,0,.4);
+      }
+      .wait-time{ font-family:var(--mono); color:var(--hazard); font-size:clamp(36px,9vw,58px); margin:12px 0; }
+      .wait-caption{ color:var(--ink-dim); font-size:14px; line-height:1.8; }
 
       /* ---------- game header ---------- */
       .game-head{
@@ -357,6 +373,11 @@
             <button class="btn btn-ghost" id="btn-copy-invite" type="button" style="width:100%">このコードの招待リンクをコピー</button>
             <p class="role-note">リンクを相手に送ると、同じコードが自動入力されます。</p>
           </div>
+          <div style="margin-top:18px">
+            <label for="start-at-input">ゲーム開始日時（2人で同じ日時を設定）</label>
+            <input class="schedule-input" id="start-at-input" type="datetime-local" step="1" />
+            <p class="role-note">例：2人とも同じ日付の16:00に設定してください。</p>
+          </div>
           <div class="role-row">
             <div>
               <button class="btn btn-device" id="btn-role-device" type="button" style="width:100%">装置側として開始</button>
@@ -367,7 +388,21 @@
               <p class="role-note"><b>指示担当</b>マニュアルを見て口頭で指示する</p>
             </div>
           </div>
-          <p class="fineprint">2人とも同じ招待リンクを開き、同じコードでそれぞれの役割を選んでください。画面・タイマー・進行状況は同期されません。通話などで情報を伝え合って遊びます。</p>
+          <p class="fineprint">2人とも同じ招待リンクを開き、同じコード・同じ開始日時を設定して、それぞれの役割を選んでください。開始時刻になると各ブラウザで自動的に開始します。端末の時計を自動設定にしておくと、開始のずれを小さくできます。ゲーム中の画面・進行状況は同期されません。通話などで情報を伝え合って遊びます。</p>
+        </div>
+      </div>
+
+      <!-- ======== scheduled waiting screen ======== -->
+      <div id="view-wait" class="hidden">
+        <div class="hazard-bar"></div>
+        <div class="wait-screen">
+          <div class="wait-card">
+            <div class="kicker" style="color:var(--hazard);letter-spacing:.25em">STANDBY</div>
+            <h2 style="font-size:26px;margin:12px 0 4px">開始時刻を待っています</h2>
+            <div class="wait-time" id="wait-countdown">--:--:--</div>
+            <p class="wait-caption" id="wait-detail">設定した時刻になるとゲームが自動的に始まります。</p>
+            <button class="btn btn-ghost" id="btn-cancel-wait" type="button" style="margin-top:18px;width:100%">開始予約をキャンセル</button>
+          </div>
         </div>
       </div>
 
@@ -740,7 +775,7 @@
 
       function $(id) { return document.getElementById(id); }
 
-      function startGame(code, role) {
+      function startGame(code, role, scheduledAt) {
         // 古いゲームのタイマー／長押し処理を確実に停止してから開始する
         if (G) {
           clearInterval(G.timerId);
@@ -752,7 +787,7 @@
           bomb: genBomb(code),
           solved: { wires: false, button: false, symbols: false, numbers: false },
           strikes: 0,
-          timeLeft: TOTAL_MS,
+          timeLeft: Math.max(0, TOTAL_MS - (scheduledAt ? Math.max(0, Date.now() - scheduledAt) : 0)),
           lastTick: Date.now(),
           timerId: null,
           over: false,
@@ -771,7 +806,11 @@
         updateStrikes();
         drawTimer();
         clearInterval(G.timerId);
-        G.timerId = setInterval(tick, 100);
+        if (G.timeLeft <= 0) {
+          endGame(false, '制限時間切れ');
+        } else {
+          G.timerId = setInterval(tick, 100);
+        }
         window.scrollTo(0, 0);
       }
 
@@ -1079,14 +1118,76 @@
         }
         return v;
       }
+      var waitTimerId = null;
+      var pendingStartAt = null;
+      function localDateTimeValue(date) {
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+          'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+      }
+      // 初期値は現在から5分後（分単位）に設定
+      (function setDefaultStartTime() {
+        var d = new Date(Date.now() + 5 * 60 * 1000);
+        d.setMilliseconds(0);
+        d.setSeconds(0);
+        $('start-at-input').value = localDateTimeValue(d);
+      })();
+      function formatWait(ms) {
+        var total = Math.max(0, Math.ceil(ms / 1000));
+        var h = Math.floor(total / 3600);
+        var m = Math.floor((total % 3600) / 60);
+        var sec = total % 60;
+        return [h, m, sec].map(function (n) { return String(n).padStart(2, '0'); }).join(':');
+      }
+      function cancelScheduledStart() {
+        if (waitTimerId) clearInterval(waitTimerId);
+        waitTimerId = null;
+        pendingStartAt = null;
+        $('view-wait').classList.add('hidden');
+        $('view-start').classList.remove('hidden');
+      }
+      function scheduleGame(code, role) {
+        var raw = $('start-at-input').value;
+        var startAt = raw ? new Date(raw).getTime() : NaN;
+        if (!Number.isFinite(startAt)) {
+          alert('ゲーム開始日時を設定してください。');
+          $('start-at-input').focus();
+          return;
+        }
+        if (startAt < Date.now() + 10000) {
+          alert('開始日時は現在から10秒以上先に設定してください。');
+          $('start-at-input').focus();
+          return;
+        }
+        ac();
+        pendingStartAt = startAt;
+        $('view-start').classList.add('hidden');
+        $('view-wait').classList.remove('hidden');
+        $('wait-detail').textContent = '開始予定：' + new Date(startAt).toLocaleString() + ' ／ 役割：' + (role === 'device' ? '装置側' : 'マニュアル側');
+        function checkScheduledStart() {
+          var remaining = pendingStartAt - Date.now();
+          $('wait-countdown').textContent = formatWait(remaining);
+          if (remaining <= 0) {
+            clearInterval(waitTimerId);
+            waitTimerId = null;
+            var exactStart = pendingStartAt;
+            pendingStartAt = null;
+            $('view-wait').classList.add('hidden');
+            startGame(code, role, exactStart);
+          }
+        }
+        checkScheduledStart();
+        waitTimerId = setInterval(checkScheduledStart, 100);
+      }
       $('btn-role-device').addEventListener('click', function () {
         var c = validCode(); if (!c) return;
-        ac(); startGame(c, 'device');
+        scheduleGame(c, 'device');
       });
       $('btn-role-manual').addEventListener('click', function () {
         var c = validCode(); if (!c) return;
-        ac(); startGame(c, 'manual');
+        scheduleGame(c, 'manual');
       });
+      $('btn-cancel-wait').addEventListener('click', cancelScheduledStart);
       $('btn-copy-invite').addEventListener('click', async function () {
         var c = validCode(); if (!c) return;
         var invite = new URL(window.location.href);
@@ -1105,6 +1206,10 @@
         if (G) startGame(G.code, G.role);
       });
       function backToStart() {
+        if (waitTimerId) clearInterval(waitTimerId);
+        waitTimerId = null;
+        pendingStartAt = null;
+        $('view-wait').classList.add('hidden');
         if (G) {
           clearInterval(G.timerId);
           clearTimeout(G.holdTimer);
